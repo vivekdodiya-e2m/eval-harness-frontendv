@@ -9,6 +9,8 @@ import { PromptsPage } from '@/pages/PromptsPage';
 import { ModelsPage } from '@/pages/ModelsPage';
 import { TestCasesPage } from '@/pages/TestCasesPage';
 import { SettingsPage } from '@/pages/SettingsPage';
+import { LoginPage, type AuthUser } from '@/pages/LoginPage';
+import { api } from '@/lib/api';
 import { hydrateStore, getSettings } from '@/lib/store';
 
 function App() {
@@ -19,11 +21,21 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [, setSettingsTick] = useState(0);
   const [ready, setReady] = useState(false);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
 
   useEffect(() => {
     let active = true;
-    hydrateStore().finally(() => {
+    const token = localStorage.getItem('rlp.authToken');
+    const authCheck = token
+      ? api.me(token).catch(() => {
+          localStorage.removeItem('rlp.authToken');
+          return null;
+        })
+      : Promise.resolve(null);
+
+    Promise.all([authCheck, hydrateStore()]).then(([user]) => {
       if (!active) return;
+      setAuthUser(user);
       const theme = getSettings().theme;
       document.documentElement.classList.toggle('dark', theme === 'dark');
       setReady(true);
@@ -40,6 +52,17 @@ function App() {
 
   if (!ready) return null;
 
+  if (!authUser) {
+    return (
+      <LoginPage
+        onAuth={(token, user) => {
+          localStorage.setItem('rlp.authToken', token);
+          setAuthUser(user);
+        }}
+      />
+    );
+  }
+
   const settings = getSettings();
   const refreshSettings = () => setSettingsTick((t) => t + 1);
 
@@ -49,6 +72,19 @@ function App() {
       <div className="flex min-w-0 flex-1 flex-col">
         <MobileTopBar onOpenMenu={() => setMenuOpen(true)} />
         <main className="flex-1 overflow-y-auto p-4 md:p-6">
+          <div className="mx-auto mb-3 flex max-w-6xl items-center justify-end gap-3 text-xs text-gray-500 dark:text-slate-400">
+            <span>Signed in as <strong className="text-gray-800 dark:text-slate-200">{authUser.name}</strong></span>
+            <button
+              type="button"
+              onClick={() => {
+                localStorage.removeItem('rlp.authToken');
+                setAuthUser(null);
+              }}
+              className="rounded-md border border-gray-200 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              Sign out
+            </button>
+          </div>
           <div className="mx-auto max-w-6xl">
             {page === 'overview' && <OverviewPage onNavigate={setPage} />}
             {page === 'chat' && <ChatPage settings={settings} onSettingsChange={refreshSettings} />}

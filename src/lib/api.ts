@@ -125,4 +125,20 @@ export const api = {
     request<{ status: string; message: string }>('/api/v1/admin/reset', {
       method: 'POST',
     }),
+
+  // Auth
+  register: (payload: { email: string; name: string; password: string }) =>
+    request<{ token: string; user: { id: number; email: string; name: string } }>(
+      '/api/v1/auth/register',
+      { method: 'POST', body: JSON.stringify(payload) },
+    ),
+  login: (payload: { email: string; password: string }) =>
+    request<{ token: string; user: { id: number; email: string; name: string } }>(
+      '/api/v1/auth/login',
+      { method: 'POST', body: JSON.stringify(payload) },
+    ),
+  me: (token: string) =>
+    request<{ id: number; email: string; name: string }>('/api/v1/auth/me', {
+      headers: { Authorization: `Bearer ${token}` },
+    }),
 };
