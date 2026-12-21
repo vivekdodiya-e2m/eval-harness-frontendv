@@ -3,6 +3,7 @@ import { Bot, Copy, Plus, Send, Trash2, User, Check, MessageSquare } from 'lucid
 import { Badge, Button, Card, ConfirmDialog, Select, Spinner } from '@/components/ui';
 import { MODELS } from '@/data/configs';
 import { SUGGESTED_QUESTIONS, AGENCY_INTRO } from '@/data/agency';
+import { api } from '@/lib/api';
 import { generateChatResponse } from '@/lib/bot';
 import {
   getActiveConversationId, getConversations, getSettings, newConversation, saveConversations,
@@ -63,18 +64,48 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
     setInput('');
     setLoading(true);
 
-    window.setTimeout(() => {
-      const reply = generateChatResponse(q, settings.selectedModelId, settings.selectedPromptVersionId);
-      const botMsg: ChatMessage = {
-        id: `m-${Date.now()}-r`, role: 'assistant', content: reply.text, timestamp: new Date().toISOString(),
-        modelId: settings.selectedModelId, promptVersionId: settings.selectedPromptVersionId,
-      };
-      persist({
-        ...withUser,
-        messages: [...withUser.messages, botMsg],
-      });
-      setLoading(false);
-    }, 700 + Math.random() * 800);
+    void (async () => {
+      try {
+        let targetConvId = withUser.id;
+        // Ensure conversation exists on backend
+        try {
+          await api.getConversation(targetConvId);
+        } catch {
+          const created = await api.createConversation({
+            title: withUser.title,
+            modelId: settings.selectedModelId,
+            promptVersionId: settings.selectedPromptVersionId,
+          });
+          targetConvId = created.id;
+        }
+        const updated = await api.sendMessage(targetConvId, {
+          content: q,
+          modelId: settings.selectedModelId,
+          promptVersionId: settings.selectedPromptVersionId,
+        });
+        const nextList = [updated, ...getConversations().filter((c) => c.id !== withUser.id && c.id !== updated.id)];
+        saveConversations(nextList);
+        setConversations(nextList);
+        setActiveId(updated.id);
+        setActiveConversationId(updated.id);
+      } catch {
+        const reply = generateChatResponse(q, settings.selectedModelId, settings.selectedPromptVersionId);
+        const botMsg: ChatMessage = {
+          id: `m-${Date.now()}-r`,
+          role: 'assistant',
+          content: reply.text,
+          timestamp: new Date().toISOString(),
+          modelId: settings.selectedModelId,
+          promptVersionId: settings.selectedPromptVersionId,
+        };
+        persist({
+          ...withUser,
+          messages: [...withUser.messages, botMsg],
+        });
+      } finally {
+        setLoading(false);
+      }
+    })();
   };
 
   const handleClear = () => {
