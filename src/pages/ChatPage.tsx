@@ -30,9 +30,14 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
   }, [messages.length, loading, settings.autoScrollChat]);
 
   const persist = (updated: Conversation) => {
-    const next = conversations.map((c) => (c.id === updated.id ? updated : c));
-    setConversations(next);
-    saveConversations(next);
+    setConversations((prev) => {
+      const exists = prev.some((c) => c.id === updated.id);
+      const next = exists
+        ? prev.map((c) => (c.id === updated.id ? updated : c))
+        : [updated, ...prev];
+      saveConversations(next);
+      return next;
+    });
   };
 
   const handleNew = () => {
@@ -112,6 +117,7 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
     if (!active) return;
     persist({ ...active, messages: [], title: 'New conversation' });
     setConfirmClear(false);
+    void api.clearConversationMessages(active.id).catch(() => {});
   };
 
   const copy = (msg: ChatMessage) => {
