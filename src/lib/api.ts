@@ -99,17 +99,19 @@ export const api = {
     }),
   getConversation: (conversationId: string) =>
     request<Conversation>(`/api/v1/conversations/${encodeURIComponent(conversationId)}`),
-  sendMessage: (
+  sendMessage: async (
     conversationId: string,
     payload: { content: string; modelId?: string; promptVersionId?: string },
-  ) =>
-    request<Conversation>(
+  ): Promise<Conversation> => {
+    const res = await request<Conversation | { conversation: Conversation }>(
       `/api/v1/conversations/${encodeURIComponent(conversationId)}/messages`,
       {
         method: 'POST',
         body: JSON.stringify(payload),
       },
-    ),
+    );
+    return 'conversation' in res ? res.conversation : res;
+  },
   clearConversationMessages: (conversationId: string) =>
     request<Conversation>(
       `/api/v1/conversations/${encodeURIComponent(conversationId)}/messages`,
