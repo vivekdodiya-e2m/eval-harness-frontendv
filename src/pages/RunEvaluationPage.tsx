@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { PlayCircle, CheckCircle2, XCircle, Gauge, RotateCcw, ClipboardList } from 'lucide-react';
 import { Badge, Button, Card, CardHeader, PageHeader, Select, Spinner } from '@/components/ui';
-import { TEST_SETS } from '@/data/configs';
+import { MODELS, TEST_SETS } from '@/data/configs';
 import { executeEvaluation, getPromptVersions } from '@/lib/store';
 import { getTestCase } from '@/lib/evalEngine';
 import type { EvaluationRun, ModelId } from '@/types';
 import { RunDetailDrawer } from '@/pages/RunDetailDrawer';
 
 export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void }) {
-  const [modelId, setModelId] = useState<ModelId>('gpt-4.1');
+  const [modelId, setModelId] = useState<ModelId>(MODELS[0].id);
   const [promptId, setPromptId] = useState('v3');
   const [testSetId, setTestSetId] = useState('all');
   const [running, setRunning] = useState(false);
@@ -58,11 +58,7 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
               label="Model"
               value={modelId}
               onChange={(v) => setModelId(v as ModelId)}
-              options={[
-                { value: 'gpt-4.1', label: 'GPT-4.1 (OpenAI)' },
-                { value: 'gpt-4.1-mini', label: 'GPT-4.1-mini (OpenAI)' },
-                { value: 'claude-sonnet', label: 'Claude Sonnet (Anthropic)' },
-              ]}
+              options={MODELS.map((m) => ({ value: m.id, label: m.name }))}
             />
             <Select
               label="Prompt version"
