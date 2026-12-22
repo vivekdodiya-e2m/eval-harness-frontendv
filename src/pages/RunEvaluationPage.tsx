@@ -8,6 +8,15 @@ import { getTestCase } from '@/lib/evalEngine';
 import type { EvaluationRun, ModelId } from '@/types';
 import { RunDetailDrawer } from '@/pages/RunDetailDrawer';
 
+const MODEL_LIMITS: Record<string, { rpm: string; rpd: string; tpm: string; tpd: string }> = {
+  'qwen/qwen3.8-27b': { rpm: '30', rpd: '1,000', tpm: '6,000', tpd: '500,000' },
+  'openai/gpt-oss-120b': { rpm: '30', rpd: '1,000', tpm: '8,000', tpd: '200,000' },
+  'openai/gpt-oss-20b': { rpm: '30', rpd: '1,000', tpm: '8,000', tpd: '200,000' },
+  'openai/gpt-oss-safeguard-20b': { rpm: '30', rpd: '1,000', tpm: '8,000', tpd: '200,000' },
+  'meta-llama/llama-prompt-guard-2-86m': { rpm: '30', rpd: '14,400', tpm: '15,000', tpd: '500,000' },
+  'meta-llama/llama-prompt-guard-2-22m': { rpm: '30', rpd: '14,400', tpm: '15,000', tpd: '500,000' },
+};
+
 export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void }) {
   const [modelId, setModelId] = useState<ModelId>(MODELS[0].id);
   const [promptId, setPromptId] = useState('v3');
@@ -183,6 +192,14 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
                   </div>
                 </div>
               </div>
+              {MODEL_LIMITS[modelId] && (
+                <div className="mt-2 grid grid-cols-2 gap-1.5 border-t border-gray-200 pt-2 text-[11px] text-gray-500 dark:border-slate-800 dark:text-slate-400">
+                  <div>Req/min: <strong className="text-gray-700 dark:text-slate-200">{MODEL_LIMITS[modelId].rpm}</strong></div>
+                  <div>Req/day: <strong className="text-gray-700 dark:text-slate-200">{MODEL_LIMITS[modelId].rpd}</strong></div>
+                  <div>Tok/min: <strong className="text-gray-700 dark:text-slate-200">{MODEL_LIMITS[modelId].tpm}</strong></div>
+                  <div>Tok/day: <strong className="text-gray-700 dark:text-slate-200">{MODEL_LIMITS[modelId].tpd}</strong></div>
+                </div>
+              )}
             </div>
           </div>
         </Card>

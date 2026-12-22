@@ -5,7 +5,9 @@ export type ModelId =
   | 'qwen/qwen3.8-27b'
   | 'openai/gpt-oss-120b'
   | 'openai/gpt-oss-20b'
-  | 'openai/gpt-oss-safeguard-20b';
+  | 'openai/gpt-oss-safeguard-20b'
+  | 'meta-llama/llama-prompt-guard-2-86m'
+  | 'meta-llama/llama-prompt-guard-2-22m';
 
 export interface ModelRecord {
   id: ModelId;
