@@ -70,8 +70,36 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
     return set.testCaseIds === 'all' ? 40 : set.testCaseIds.length;
   })();
 
+  useEffect(() => {
+    const activeJobId = localStorage.getItem('rlp.activeEvalJobId');
+    if (!activeJobId || running) return;
+    setRunning(true);
+    const poller = window.setInterval(() => {
+      void api
+        .getRunProgress(activeJobId)
+        .then((p) => {
+          if (p.total > 0) {
+            setProgressInfo({
+              completed: p.completed,
+              total: p.total,
+              remaining: p.remaining,
+              cases: p.cases ?? [],
+            });
+          }
+          if (p.status === 'completed') {
+            localStorage.removeItem('rlp.activeEvalJobId');
+            window.clearInterval(poller);
+            setRunning(false);
+          }
+        })
+        .catch(() => {});
+    }, 500);
+    return () => window.clearInterval(poller);
+  }, []);
+
   const start = async () => {
     const jobId = `job-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    localStorage.setItem('rlp.activeEvalJobId', jobId);
     setRunning(true);
     setProgressInfo({ completed: 0, total: caseCount, remaining: caseCount, cases: [] });
     setError(null);
@@ -107,6 +135,7 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Evaluation run failed');
     } finally {
+      localStorage.removeItem('rlp.activeEvalJobId');
       window.clearInterval(poller);
       setRunning(false);
     }

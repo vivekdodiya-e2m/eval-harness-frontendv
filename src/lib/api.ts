@@ -68,6 +68,7 @@ export const api = {
       modelId: string;
       promptVersionId: string;
       testSetId: string;
+      testCaseId?: string;
     },
     jobId?: string,
   ) =>
