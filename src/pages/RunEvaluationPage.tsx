@@ -13,10 +13,23 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
   const [promptId, setPromptId] = useState('v3');
   const [testSetId, setTestSetId] = useState('all');
   const [running, setRunning] = useState(false);
-  const [progressInfo, setProgressInfo] = useState<{ completed: number; total: number; remaining: number }>({
+  const [progressInfo, setProgressInfo] = useState<{
+    completed: number;
+    total: number;
+    remaining: number;
+    cases: Array<{
+      testCaseId: string;
+      question: string;
+      expectedBehavior: string;
+      response: string;
+      score: number;
+      passed: boolean;
+    }>;
+  }>({
     completed: 0,
     total: 0,
     remaining: 0,
+    cases: [],
   });
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<EvaluationRun | null>(null);
@@ -32,7 +45,7 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
   const start = async () => {
     const jobId = `job-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     setRunning(true);
-    setProgressInfo({ completed: 0, total: caseCount, remaining: caseCount });
+    setProgressInfo({ completed: 0, total: caseCount, remaining: caseCount, cases: [] });
     setError(null);
     setResult(null);
 
@@ -41,7 +54,12 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
         .getRunProgress(jobId)
         .then((p) => {
           if (p.total > 0) {
-            setProgressInfo({ completed: p.completed, total: p.total, remaining: p.remaining });
+            setProgressInfo({
+              completed: p.completed,
+              total: p.total,
+              remaining: p.remaining,
+              cases: p.cases ?? [],
+            });
           }
         })
         .catch(() => {});

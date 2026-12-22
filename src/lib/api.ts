@@ -79,9 +79,20 @@ export const api = {
       },
     ),
   getRunProgress: (jobId: string) =>
-    request<{ completed: number; total: number; remaining: number; status: string }>(
-      `/api/v1/runs/progress/${encodeURIComponent(jobId)}`,
-    ),
+    request<{
+      completed: number;
+      total: number;
+      remaining: number;
+      status: string;
+      cases: Array<{
+        testCaseId: string;
+        question: string;
+        expectedBehavior: string;
+        response: string;
+        score: number;
+        passed: boolean;
+      }>;
+    }>(`/api/v1/runs/progress/${encodeURIComponent(jobId)}`),
 
   // Comparisons
   getComparisons: () => request<PromptComparisonEntry[]>('/api/v1/comparisons'),
