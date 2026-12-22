@@ -1,4 +1,11 @@
-export type ModelId = 'gpt-4.1' | 'gpt-4.1-mini' | 'claude-sonnet';
+export type ModelId =
+  | 'gpt-4.1'
+  | 'gpt-4.1-mini'
+  | 'claude-sonnet'
+  | 'qwen/qwen3.8-27b'
+  | 'openai/gpt-oss-120b'
+  | 'openai/gpt-oss-20b'
+  | 'openai/gpt-oss-safeguard-20b';
 
 export interface ModelRecord {
   id: ModelId;
