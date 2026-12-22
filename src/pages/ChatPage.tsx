@@ -120,6 +120,20 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
     void api.clearConversationMessages(active.id).catch(() => {});
   };
 
+  const handleDeleteConversation = (id: string) => {
+    setConversations((prev) => {
+      const next = prev.filter((c) => c.id !== id);
+      saveConversations(next);
+      if (activeId === id) {
+        const nextActive = next[0]?.id ?? null;
+        setActiveId(nextActive);
+        setActiveConversationId(nextActive);
+      }
+      return next;
+    });
+    void api.deleteConversation(id).catch(() => {});
+  };
+
   const copy = (msg: ChatMessage) => {
     navigator.clipboard?.writeText(msg.content).catch(() => {});
     setCopiedId(msg.id);
@@ -162,24 +176,56 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
         </div>
       </div>
 
-      {conversations.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {conversations.slice(0, 8).map((c) => (
-            <button
-              key={c.id}
-              onClick={() => { setActiveConversationId(c.id); setActiveId(c.id); }}
-              className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                c.id === activeId
-                  ? 'border-teal-600 bg-teal-50 text-teal-700 dark:bg-teal-500/10 dark:text-teal-400'
-                  : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
-              }`}
-            >
-              <MessageSquare size={12} />
-              {c.title.length > 28 ? `${c.title.slice(0, 28)}…` : c.title}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="flex min-h-0 flex-1 gap-4">
+        <aside className="hidden w-64 shrink-0 flex-col rounded-xl border border-gray-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 md:flex">
+          <div className="mb-2 flex items-center justify-between px-1">
+            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-slate-400">
+              Chat History
+            </span>
+            <span className="text-[11px] text-gray-400">{conversations.length}</span>
+          </div>
+          <div className="flex-1 space-y-1 overflow-y-auto">
+            {conversations.length === 0 ? (
+              <p className="px-2 py-4 text-center text-xs text-gray-400 dark:text-slate-500">
+                No conversations yet
+              </p>
+            ) : (
+              conversations.map((c) => (
+                <div
+                  key={c.id}
+                  className={`group flex items-center justify-between gap-1 rounded-lg px-2.5 py-2 text-xs transition-colors ${
+                    c.id === activeId
+                      ? 'bg-teal-50 font-medium text-teal-700 dark:bg-teal-500/10 dark:text-teal-400'
+                      : 'text-gray-600 hover:bg-gray-50 dark:text-slate-300 dark:hover:bg-slate-800/60'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveConversationId(c.id);
+                      setActiveId(c.id);
+                    }}
+                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                  >
+                    <MessageSquare size={13} className="shrink-0" />
+                    <span className="truncate">{c.title}</span>
+                  </button>
+                  <button
+                    type="button"
+                    title="Delete conversation"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteConversation(c.id);
+                    }}
+                    className="rounded p-1 text-gray-400 opacity-0 transition-opacity hover:bg-red-50 hover:text-red-600 group-hover:opacity-100 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        </aside>
 
       <Card className="flex min-h-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
@@ -263,6 +309,7 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
           </form>
         </div>
       </Card>
+      </div>
 
       <ConfirmDialog
         open={confirmClear}

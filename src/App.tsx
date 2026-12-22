@@ -46,7 +46,20 @@ function App() {
   }, []);
 
   useEffect(() => {
-    window.location.hash = page;
+    const onHashChange = () => {
+      const hash = window.location.hash.replace('#', '');
+      if (['overview', 'chat', 'run', 'history', 'compare', 'prompts', 'models', 'cases', 'settings'].includes(hash)) {
+        setPage(hash as PageId);
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  useEffect(() => {
+    if (window.location.hash.replace('#', '') !== page) {
+      window.location.hash = page;
+    }
     window.scrollTo({ top: 0 });
   }, [page]);
 
