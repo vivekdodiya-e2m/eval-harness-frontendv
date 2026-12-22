@@ -13,6 +13,11 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
   const [promptId, setPromptId] = useState('v3');
   const [testSetId, setTestSetId] = useState('all');
   const [running, setRunning] = useState(false);
+  const [progressInfo, setProgressInfo] = useState<{ completed: number; total: number; remaining: number }>({
+    completed: 0,
+    total: 0,
+    remaining: 0,
+  });
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<EvaluationRun | null>(null);
   const [detailRun, setDetailRun] = useState<EvaluationRun | null>(null);
@@ -25,20 +30,38 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
   })();
 
   const start = async () => {
+    const jobId = `job-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     setRunning(true);
+    setProgressInfo({ completed: 0, total: caseCount, remaining: caseCount });
     setError(null);
     setResult(null);
+
+    const poller = window.setInterval(() => {
+      void api
+        .getRunProgress(jobId)
+        .then((p) => {
+          if (p.total > 0) {
+            setProgressInfo({ completed: p.completed, total: p.total, remaining: p.remaining });
+          }
+        })
+        .catch(() => {});
+    }, 500);
+
     try {
-      const run = await api.executeRun({
-        modelId,
-        promptVersionId: promptId,
-        testSetId,
-      });
+      const run = await api.executeRun(
+        {
+          modelId,
+          promptVersionId: promptId,
+          testSetId,
+        },
+        jobId,
+      );
       addRun(run);
       setResult(run);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Evaluation run failed');
     } finally {
+      window.clearInterval(poller);
       setRunning(false);
     }
   };
@@ -82,9 +105,16 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
             {running && (
               <div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-slate-800">
-                  <div className="h-full w-1/2 animate-pulse rounded-full bg-teal-600" />
+                  <div
+                    className="h-full rounded-full bg-teal-600 transition-all duration-200"
+                    style={{
+                      width: `${progressInfo.total > 0 ? Math.round((progressInfo.completed / progressInfo.total) * 100) : 0}%`,
+                    }}
+                  />
                 </div>
-                <p className="mt-1.5 text-center text-xs text-gray-500 dark:text-slate-400">Executing {caseCount} cases via backend…</p>
+                <p className="mt-1.5 text-center text-xs text-gray-500 dark:text-slate-400">
+                  {progressInfo.completed} / {progressInfo.total || caseCount} completed ({progressInfo.remaining} still running)
+                </p>
               </div>
             )}
             {error && (

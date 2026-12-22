@@ -63,15 +63,25 @@ export const api = {
   // Evaluation runs
   getRuns: () => request<EvaluationRun[]>('/api/v1/runs'),
   getRun: (runId: string) => request<EvaluationRun>(`/api/v1/runs/${encodeURIComponent(runId)}`),
-  executeRun: (payload: {
-    modelId: string;
-    promptVersionId: string;
-    testSetId: string;
-  }) =>
-    request<EvaluationRun>('/api/v1/runs', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  executeRun: (
+    payload: {
+      modelId: string;
+      promptVersionId: string;
+      testSetId: string;
+    },
+    jobId?: string,
+  ) =>
+    request<EvaluationRun>(
+      jobId ? `/api/v1/runs?jobId=${encodeURIComponent(jobId)}` : '/api/v1/runs',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+  getRunProgress: (jobId: string) =>
+    request<{ completed: number; total: number; remaining: number; status: string }>(
+      `/api/v1/runs/progress/${encodeURIComponent(jobId)}`,
+    ),
 
   // Comparisons
   getComparisons: () => request<PromptComparisonEntry[]>('/api/v1/comparisons'),
