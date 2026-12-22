@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { PlayCircle, CheckCircle2, XCircle, Gauge, RotateCcw, ClipboardList } from 'lucide-react';
 import { Badge, Button, Card, CardHeader, PageHeader, Select, Spinner } from '@/components/ui';
 import { MODELS, TEST_SETS } from '@/data/configs';
-import { executeEvaluation, getPromptVersions } from '@/lib/store';
+import { api } from '@/lib/api';
+import { addRun, getPromptVersions } from '@/lib/store';
 import { getTestCase } from '@/lib/evalEngine';
 import type { EvaluationRun, ModelId } from '@/types';
 import { RunDetailDrawer } from '@/pages/RunDetailDrawer';
@@ -12,7 +13,7 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
   const [promptId, setPromptId] = useState('v3');
   const [testSetId, setTestSetId] = useState('all');
   const [running, setRunning] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<EvaluationRun | null>(null);
   const [detailRun, setDetailRun] = useState<EvaluationRun | null>(null);
   const prompts = getPromptVersions();
@@ -23,22 +24,23 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
     return set.testCaseIds === 'all' ? 40 : set.testCaseIds.length;
   })();
 
-  const start = () => {
+  const start = async () => {
     setRunning(true);
-    setProgress(0);
+    setError(null);
     setResult(null);
-    const timer = window.setInterval(() => {
-      setProgress((p) => {
-        if (p >= 100) {
-          window.clearInterval(timer);
-          const run = executeEvaluation({ modelId, promptVersionId: promptId, testSetId });
-          setResult(run);
-          setRunning(false);
-          return 100;
-        }
-        return p + 4;
+    try {
+      const run = await api.executeRun({
+        modelId,
+        promptVersionId: promptId,
+        testSetId,
       });
-    }, 60);
+      addRun(run);
+      setResult(run);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Evaluation run failed');
+    } finally {
+      setRunning(false);
+    }
   };
 
   const lastCompleted = !running && result;
@@ -80,9 +82,14 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
             {running && (
               <div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-slate-800">
-                  <div className="h-full rounded-full bg-teal-600 transition-all duration-150" style={{ width: `${progress}%` }} />
+                  <div className="h-full w-1/2 animate-pulse rounded-full bg-teal-600" />
                 </div>
-                <p className="mt-1.5 text-center text-xs text-gray-500 dark:text-slate-400">{progress}% — simulating bot responses and judging…</p>
+                <p className="mt-1.5 text-center text-xs text-gray-500 dark:text-slate-400">Executing {caseCount} cases via backend…</p>
+              </div>
+            )}
+            {error && (
+              <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                {error}
               </div>
             )}
           </div>
