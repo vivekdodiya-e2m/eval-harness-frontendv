@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PlayCircle, CheckCircle2, XCircle, Gauge, RotateCcw, ClipboardList } from 'lucide-react';
 import { Badge, Button, Card, CardHeader, PageHeader, Select, Spinner } from '@/components/ui';
 import { MODELS, TEST_SETS } from '@/data/configs';
@@ -32,7 +32,26 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
     cases: [],
   });
   const [error, setError] = useState<string | null>(null);
+  const [apiUsage, setApiUsage] = useState<Record<string, { last1m: number; last10m: number; last60m: number }>>({});
   const [result, setResult] = useState<EvaluationRun | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const fetchUsage = () => {
+      void api
+        .getApiUsage()
+        .then((u) => {
+          if (active) setApiUsage(u);
+        })
+        .catch(() => {});
+    };
+    fetchUsage();
+    const id = window.setInterval(fetchUsage, running ? 2000 : 5000);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
+  }, [running]);
   const [detailRun, setDetailRun] = useState<EvaluationRun | null>(null);
   const prompts = getPromptVersions();
 
@@ -140,6 +159,31 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
                 {error}
               </div>
             )}
+            <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/60">
+              <div className="mb-1.5 font-medium text-gray-700 dark:text-slate-300">
+                Live API Calls ({modelId})
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="rounded bg-white px-2 py-1 dark:bg-slate-900">
+                  <div className="text-[10px] text-gray-400">1 min</div>
+                  <div className="font-semibold text-gray-800 dark:text-slate-100">
+                    {apiUsage[modelId]?.last1m ?? 0}
+                  </div>
+                </div>
+                <div className="rounded bg-white px-2 py-1 dark:bg-slate-900">
+                  <div className="text-[10px] text-gray-400">10 min</div>
+                  <div className="font-semibold text-gray-800 dark:text-slate-100">
+                    {apiUsage[modelId]?.last10m ?? 0}
+                  </div>
+                </div>
+                <div className="rounded bg-white px-2 py-1 dark:bg-slate-900">
+                  <div className="text-[10px] text-gray-400">60 min</div>
+                  <div className="font-semibold text-gray-800 dark:text-slate-100">
+                    {apiUsage[modelId]?.last60m ?? 0}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </Card>
 

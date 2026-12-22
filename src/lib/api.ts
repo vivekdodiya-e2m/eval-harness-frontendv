@@ -93,6 +93,10 @@ export const api = {
         passed: boolean;
       }>;
     }>(`/api/v1/runs/progress/${encodeURIComponent(jobId)}`),
+  getApiUsage: () =>
+    request<Record<string, { last1m: number; last10m: number; last60m: number }>>(
+      '/api/v1/runs/api-usage',
+    ),
 
   // Comparisons
   getComparisons: () => request<PromptComparisonEntry[]>('/api/v1/comparisons'),
