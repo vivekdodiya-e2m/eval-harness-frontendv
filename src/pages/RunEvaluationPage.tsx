@@ -152,9 +152,50 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
             </div>
           )}
           {running && (
-            <div className="px-6 py-16 text-center">
-              <Spinner className="mx-auto h-8 w-8 text-teal-600" />
-              <p className="mt-3 text-sm text-gray-500 dark:text-slate-400">Evaluating {caseCount} cases with prompt {promptId}…</p>
+            <div className="space-y-3 p-5">
+              <div className="flex items-center justify-between text-xs text-gray-500 dark:text-slate-400">
+                <span>Live execution feed ({progressInfo.completed}/{progressInfo.total || caseCount})</span>
+                <span>{progressInfo.remaining} remaining</span>
+              </div>
+              {progressInfo.cases.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <Spinner className="mb-3 h-7 w-7 text-teal-600" />
+                  <p className="text-sm font-medium text-gray-700 dark:text-slate-200">
+                    Calling {modelId} with prompt {promptId}…
+                  </p>
+                  <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">
+                    Waiting for first test case response and scoring matrix…
+                  </p>
+                </div>
+              ) : (
+                <div className="max-h-96 space-y-2.5 overflow-y-auto pr-1">
+                  {progressInfo.cases.slice().reverse().map((c) => (
+                    <div
+                      key={c.testCaseId}
+                      className="rounded-lg border border-gray-200 bg-gray-50/70 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/60"
+                    >
+                      <div className="mb-1.5 flex items-center justify-between gap-2">
+                        <span className="font-mono font-semibold text-gray-700 dark:text-slate-200">{c.testCaseId}</span>
+                        <Badge tone={c.passed ? 'green' : 'red'}>
+                          {c.passed ? 'PASS' : 'FAIL'} · {c.score}%
+                        </Badge>
+                      </div>
+                      <p className="mb-1 text-gray-800 dark:text-slate-200">
+                        <span className="font-medium text-gray-500 dark:text-slate-400">Sent: </span>
+                        {c.question}
+                      </p>
+                      <p className="mb-1 text-gray-600 dark:text-slate-400">
+                        <span className="font-medium">Expected: </span>
+                        {c.expectedBehavior}
+                      </p>
+                      <p className="line-clamp-2 text-gray-700 dark:text-slate-300">
+                        <span className="font-medium text-gray-500 dark:text-slate-400">Response: </span>
+                        {c.response}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
           {lastCompleted && result && (
