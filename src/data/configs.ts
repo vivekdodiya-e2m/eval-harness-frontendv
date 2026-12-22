@@ -2,27 +2,6 @@ import type { ModelRecord, PromptVersion, TestSet } from '@/types';
 
 export const MODELS: ModelRecord[] = [
   {
-    id: 'gpt-4.1',
-    name: 'GPT-4.1',
-    provider: 'OpenAI',
-    version: 'gpt-4.1-2025-04-14',
-    description: 'Flagship model. Strongest instruction following and policy adherence.',
-  },
-  {
-    id: 'gpt-4.1-mini',
-    name: 'GPT-4.1-mini',
-    provider: 'OpenAI',
-    version: 'gpt-4.1-mini-2025-04-14',
-    description: 'Cost-optimized model. Faster and cheaper, slightly weaker on edge cases.',
-  },
-  {
-    id: 'claude-sonnet',
-    name: 'Claude Sonnet',
-    provider: 'Anthropic',
-    version: 'claude-sonnet-4-20250514',
-    description: 'Balanced model with careful, conservative refusals on manipulation attempts.',
-  },
-  {
     id: 'qwen/qwen3.8-27b',
     name: 'Qwen 3.8 27B (Groq)',
     provider: 'Groq',

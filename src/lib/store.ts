@@ -32,7 +32,7 @@ function save<T>(key: string, value: T) {
 
 const DEFAULT_SETTINGS: Settings = {
   theme: 'light',
-  selectedModelId: 'gpt-4.1',
+  selectedModelId: 'qwen/qwen3.8-27b',
   selectedPromptVersionId: 'v3',
   autoScrollChat: true,
   passThreshold: 80,
