@@ -30,7 +30,7 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
   useEffect(() => {
     let mounted = true;
     void api
-      .listConversations()
+      .getConversations()
       .then((remote) => {
         if (!mounted || remote.length === 0) return;
         saveConversations(remote);
