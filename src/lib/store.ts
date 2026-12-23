@@ -203,6 +203,11 @@ export function addPromptVersion(version: PromptVersion) {
   save(KEYS.prompts, [...prompts, version]);
 }
 
+export function deletePromptVersion(promptId: string) {
+  const prompts = getPromptVersions().filter((p) => p.id !== promptId);
+  save(KEYS.prompts, prompts);
+}
+
 // ---------- Comparisons ----------
 
 export function getComparisons(): PromptComparisonEntry[] {

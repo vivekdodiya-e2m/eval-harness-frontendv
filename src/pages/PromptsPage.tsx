@@ -3,7 +3,7 @@ import { Copy, FileCode2, GitCompare, Pencil, Plus, Save, X } from 'lucide-react
 import { Badge, Button, Card, CardHeader, ConfirmDialog, Drawer, PageHeader, Select, TextInput } from '@/components/ui';
 import { MODELS } from '@/data/configs';
 import { api } from '@/lib/api';
-import { addPromptVersion, getLatestRunForPrompt, getPromptVersions, getRuns, getSettings, updateSettings } from '@/lib/store';
+import { addPromptVersion, deletePromptVersion, getLatestRunForPrompt, getPromptVersions, getRuns, getSettings, updateSettings } from '@/lib/store';
 import type { PromptVersion } from '@/types';
 import { PromptCompareDrawer } from '@/pages/PromptCompareDrawer';
 
@@ -17,6 +17,20 @@ export function PromptsPage() {
   const [draftModel, setDraftModel] = useState<'any' | PromptVersion['model']>('any');
   const [draftDesc, setDraftDesc] = useState('');
   const [confirmSave, setConfirmSave] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const handleDelete = async (promptId: string) => {
+    setDeleteError(null);
+    try {
+      await api.deletePrompt(promptId);
+      deletePromptVersion(promptId);
+      const next = getPromptVersions();
+      setPrompts(next);
+      if (viewing?.id === promptId) setViewing(next[0] ?? null);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Failed to delete prompt version');
+    }
+  };
   const [comparing, setComparing] = useState(false);
   const [runsFor, setRunsFor] = useState<PromptVersion | null>(null);
   const settings = getSettings();
@@ -153,8 +167,16 @@ export function PromptsPage() {
               options={[{ value: 'any', label: 'Any model' }, ...MODELS.map((m) => ({ value: m.id, label: m.name }))]}
             />
             <TextInput label="Description of changes" value={draftDesc} onChange={setDraftDesc} placeholder="What changed in this version?" />
+            {deleteError && (
+              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
+                {deleteError}
+              </div>
+            )}
             <div className="flex gap-2">
               <Button onClick={() => setConfirmSave(true)} disabled={!draftContent.trim()}><Save size={14} /> Save as new version</Button>
+              {viewing && (
+                <Button variant="secondary" onClick={() => void handleDelete(viewing.id)}>Delete</Button>
+              )}
               <Button variant="secondary" onClick={() => setViewing(null)}><X size={14} /> Close</Button>
             </div>
           </div>

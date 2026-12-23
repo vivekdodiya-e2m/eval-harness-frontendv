@@ -49,6 +49,10 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  deletePrompt: (promptId: string) =>
+    request<void>(`/api/v1/prompts/${encodeURIComponent(promptId)}`, {
+      method: 'DELETE',
+    }),
   getTestCases: () => request<TestCase[]>('/api/v1/test-cases'),
   getTestSets: () => request<TestSet[]>('/api/v1/test-sets'),
 
