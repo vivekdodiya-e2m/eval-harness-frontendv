@@ -17,6 +17,7 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
   const [activeId, setActiveId] = useState<string | null>(() => getActiveConversationId());
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [loadingStatus, setLoadingStatus] = useState<string | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -25,6 +26,22 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
 
   const active = conversations.find((c) => c.id === activeId) ?? null;
   const messages = active?.messages ?? [];
+
+  useEffect(() => {
+    let mounted = true;
+    void api
+      .listConversations()
+      .then((remote) => {
+        if (!mounted || remote.length === 0) return;
+        saveConversations(remote);
+        setConversations(remote);
+        setActiveId((prev) => (prev && remote.some((c) => c.id === prev) ? prev : remote[0].id));
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (settings.autoScrollChat) bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -70,12 +87,14 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
     setInput('');
     setChatError(null);
     setLoading(true);
+    setLoadingStatus('Sending request...');
 
     void (async () => {
       try {
         let targetConvId = withUser.id;
         // Create on backend directly if this is a local-only conversation ID
         if (/^conv-\d+$/.test(targetConvId)) {
+          setLoadingStatus('Creating conversation...');
           const created = await api.createConversation({
             title: withUser.title,
             modelId: settings.selectedModelId,
@@ -86,6 +105,7 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
           try {
             await api.getConversation(targetConvId);
           } catch {
+            setLoadingStatus('Creating conversation...');
             const created = await api.createConversation({
               title: withUser.title,
               modelId: settings.selectedModelId,
@@ -94,11 +114,13 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
             targetConvId = created.id;
           }
         }
+        setLoadingStatus(`Calling LLM (${settings.selectedModelId}) & generating response...`);
         const updated = await api.sendMessage(targetConvId, {
           content: q,
           modelId: settings.selectedModelId,
           promptVersionId: settings.selectedPromptVersionId,
         });
+        setLoadingStatus('Extracting & saving response...');
         const nextList = [updated, ...getConversations().filter((c) => c.id !== withUser.id && c.id !== updated.id)];
         saveConversations(nextList);
         setConversations(nextList);
@@ -108,6 +130,7 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
         setChatError(err instanceof Error ? err.message : 'Failed to get response from AI Bot.');
       } finally {
         setLoading(false);
+        setLoadingStatus(null);
       }
     })();
   };
@@ -283,6 +306,12 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
             </div>
           )}
           {loading && (
+            <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-slate-400">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-brand-600" />
+              <span>{loadingStatus || 'Generating response...'}</span>
+            </div>
+          )}
+          {false && (
             <div className="flex gap-3">
               <div className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-teal-100 text-teal-600 dark:bg-teal-500/15 dark:text-teal-400">
                 <Bot size={15} />
