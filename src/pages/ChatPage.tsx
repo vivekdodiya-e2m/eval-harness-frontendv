@@ -74,16 +74,25 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
     void (async () => {
       try {
         let targetConvId = withUser.id;
-        // Ensure conversation exists on backend
-        try {
-          await api.getConversation(targetConvId);
-        } catch {
+        // Create on backend directly if this is a local-only conversation ID
+        if (/^conv-\d+$/.test(targetConvId)) {
           const created = await api.createConversation({
             title: withUser.title,
             modelId: settings.selectedModelId,
             promptVersionId: settings.selectedPromptVersionId,
           });
           targetConvId = created.id;
+        } else {
+          try {
+            await api.getConversation(targetConvId);
+          } catch {
+            const created = await api.createConversation({
+              title: withUser.title,
+              modelId: settings.selectedModelId,
+              promptVersionId: settings.selectedPromptVersionId,
+            });
+            targetConvId = created.id;
+          }
         }
         const updated = await api.sendMessage(targetConvId, {
           content: q,
