@@ -3,6 +3,7 @@ import {
 } from 'lucide-react';
 import { Card, CardHeader, MetricCard, PageHeader, Badge } from '@/components/ui';
 import { ScoreTrendChart, PromptPerformanceChart } from '@/components/charts';
+import { MODELS } from '@/data/configs';
 import { getLatestRun, getModelHistory, getPromptVersions, getRuns, getSettings } from '@/lib/store';
 
 export function OverviewPage({ onNavigate }: { onNavigate: (p: any) => void }) {
