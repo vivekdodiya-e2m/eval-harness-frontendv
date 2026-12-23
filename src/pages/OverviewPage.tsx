@@ -35,7 +35,7 @@ export function OverviewPage({ onNavigate }: { onNavigate: (p: any) => void }) {
         <MetricCard label="Failed runs" value={failedRuns} icon={<XCircle size={18} />} tone="red" />
         <MetricCard
           label="Active config"
-          value={latest ? `${latest.modelId === 'gpt-4.1' ? 'GPT-4.1' : latest.modelId === 'gpt-4.1-mini' ? 'GPT-4.1-mini' : 'Claude Sonnet'}` : '—'}
+          value={MODELS.find((m) => m.id === settings.selectedModelId)?.name ?? settings.selectedModelId}
           sub={`Prompt ${settings.selectedPromptVersionId}`}
           icon={<Cpu size={18} />}
           tone="blue"
