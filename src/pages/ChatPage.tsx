@@ -85,12 +85,11 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
           });
           targetConvId = created.id;
         }
-        const turn = await api.sendMessage(targetConvId, {
+        const updated = await api.sendMessage(targetConvId, {
           content: q,
           modelId: settings.selectedModelId,
           promptVersionId: settings.selectedPromptVersionId,
         });
-        const updated = turn.conversation;
         const nextList = [updated, ...getConversations().filter((c) => c.id !== withUser.id && c.id !== updated.id)];
         saveConversations(nextList);
         setConversations(nextList);
