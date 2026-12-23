@@ -17,6 +17,7 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
   const [activeId, setActiveId] = useState<string | null>(() => getActiveConversationId());
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -67,6 +68,7 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
     };
     persist(withUser);
     setInput('');
+    setChatError(null);
     setLoading(true);
 
     void (async () => {
@@ -83,30 +85,19 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
           });
           targetConvId = created.id;
         }
-        const updated = await api.sendMessage(targetConvId, {
+        const turn = await api.sendMessage(targetConvId, {
           content: q,
           modelId: settings.selectedModelId,
           promptVersionId: settings.selectedPromptVersionId,
         });
+        const updated = turn.conversation;
         const nextList = [updated, ...getConversations().filter((c) => c.id !== withUser.id && c.id !== updated.id)];
         saveConversations(nextList);
         setConversations(nextList);
         setActiveId(updated.id);
         setActiveConversationId(updated.id);
-      } catch {
-        const reply = generateChatResponse(q, settings.selectedModelId, settings.selectedPromptVersionId);
-        const botMsg: ChatMessage = {
-          id: `m-${Date.now()}-r`,
-          role: 'assistant',
-          content: reply.text,
-          timestamp: new Date().toISOString(),
-          modelId: settings.selectedModelId,
-          promptVersionId: settings.selectedPromptVersionId,
-        };
-        persist({
-          ...withUser,
-          messages: [...withUser.messages, botMsg],
-        });
+      } catch (err) {
+        setChatError(err instanceof Error ? err.message : 'Failed to get response from AI Bot.');
       } finally {
         setLoading(false);
       }
@@ -278,6 +269,11 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
               </div>
             </div>
           ))}
+          {chatError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
+              {chatError}
+            </div>
+          )}
           {loading && (
             <div className="flex gap-3">
               <div className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-teal-100 text-teal-600 dark:bg-teal-500/15 dark:text-teal-400">
