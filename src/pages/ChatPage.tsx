@@ -311,17 +311,6 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
               <span>{loadingStatus || 'Generating response...'}</span>
             </div>
           )}
-          {false && (
-            <div className="flex gap-3">
-              <div className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-teal-100 text-teal-600 dark:bg-teal-500/15 dark:text-teal-400">
-                <Bot size={15} />
-              </div>
-              <div className="flex items-center gap-2 rounded-2xl rounded-tl-sm bg-gray-100 px-4 py-3 text-sm text-gray-500 dark:bg-slate-800 dark:text-slate-400">
-                <Spinner className="h-4 w-4" />
-                Generating response…
-              </div>
-            </div>
-          )}
           <div ref={bottomRef} />
         </div>
 
