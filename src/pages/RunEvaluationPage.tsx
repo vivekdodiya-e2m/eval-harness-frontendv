@@ -41,8 +41,17 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
     cases: [],
   });
   const [error, setError] = useState<string | null>(null);
+  const [cooldownSec, setCooldownSec] = useState(0);
   const [apiUsage, setApiUsage] = useState<Record<string, { last1m: number; last10m: number; last60m: number }>>({});
   const [result, setResult] = useState<EvaluationRun | null>(null);
+
+  useEffect(() => {
+    if (cooldownSec <= 0) return;
+    const t = window.setInterval(() => {
+      setCooldownSec((s) => (s > 1 ? s - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [cooldownSec]);
 
   useEffect(() => {
     let active = true;
@@ -151,7 +160,10 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
       localStorage.setItem('rlp.activeReportRunId', run.id);
       setResult(run);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Evaluation run failed');
+      const msg = err instanceof Error ? err.message : 'Evaluation run failed';
+      const match = msg.match(/wait\s+(\d+)\s*s/i);
+      if (match) setCooldownSec(Number(match[1]));
+      setError(msg);
     } finally {
       localStorage.removeItem('rlp.activeEvalJobId');
       window.clearInterval(poller);
