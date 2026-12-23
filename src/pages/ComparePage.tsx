@@ -108,7 +108,6 @@ export function ComparePage() {
         <CardHeader
           title="Select runs to compare"
           subtitle="Previous (A) vs current (B)"
-          action={<Button size="sm" onClick={() => runA && runB && compare(runA, runB)} disabled={!runA || !runB}><GitCompare size={14} /> Save comparison</Button>}
         />
         <div className="grid gap-4 p-5 md:grid-cols-2">
           <Select label="Previous run (A)" value={runAId} onChange={setRunAId} options={runOptions} />

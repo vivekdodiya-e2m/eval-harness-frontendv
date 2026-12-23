@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Copy, FileCode2, GitCompare, Pencil, Plus, Save, X } from 'lucide-react';
 import { Badge, Button, Card, CardHeader, ConfirmDialog, Drawer, PageHeader, Select, TextInput } from '@/components/ui';
 import { MODELS } from '@/data/configs';
+import { api } from '@/lib/api';
 import { addPromptVersion, getLatestRunForPrompt, getPromptVersions, getRuns, getSettings, updateSettings } from '@/lib/store';
 import type { PromptVersion } from '@/types';
 import { PromptCompareDrawer } from '@/pages/PromptCompareDrawer';
@@ -45,25 +46,47 @@ export function PromptsPage() {
     setDraftDesc('');
   };
 
-  const saveNew = () => {
+  const saveNew = async () => {
     const base = editing ?? prompts[prompts.length - 1] ?? null;
-    const letter = String.fromCharCode(118 + prompts.length); // v4, v5…
     const id = `v${prompts.length + 1}`;
-    const version: PromptVersion = {
-      id,
-      name: draftName || `Version ${id}`,
-      content: draftContent,
-      model: draftModel,
-      createdAt: new Date().toISOString(),
-      description: draftDesc || (editing ? `Edited from ${editing.id}: updated instructions.` : 'New version created in Prompt History.'),
-      previousVersionId: base?.id ?? null,
-    };
-    addPromptVersion(version);
-    setPrompts(getPromptVersions());
-    setCreating(false);
-    setEditing(null);
-    setConfirmSave(false);
-    setViewing(version);
+    const name = draftName || `Version ${id}`;
+    const description =
+      draftDesc ||
+      (editing
+        ? `Edited from ${editing.id}: updated instructions.`
+        : 'New version created in Prompt History.');
+    try {
+      const created = await api.createPrompt({
+        id,
+        name,
+        content: draftContent,
+        model: draftModel,
+        description,
+        previousVersionId: base?.id ?? null,
+      });
+      addPromptVersion(created);
+      setPrompts(getPromptVersions());
+      setCreating(false);
+      setEditing(null);
+      setConfirmSave(false);
+      setViewing(created);
+    } catch {
+      const version: PromptVersion = {
+        id,
+        name,
+        content: draftContent,
+        model: draftModel,
+        createdAt: new Date().toISOString(),
+        description,
+        previousVersionId: base?.id ?? null,
+      };
+      addPromptVersion(version);
+      setPrompts(getPromptVersions());
+      setCreating(false);
+      setEditing(null);
+      setConfirmSave(false);
+      setViewing(version);
+    }
   };
 
   return (
