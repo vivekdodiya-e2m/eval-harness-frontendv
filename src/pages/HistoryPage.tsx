@@ -11,7 +11,7 @@ function formatDate(ts: string) {
   return new Date(ts).toLocaleString([], { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
-export function HistoryPage() {
+export function HistoryPage({ onNavigate }: { onNavigate?: (p: any) => void }) {
   const runs = getRuns();
   const settings = getSettings();
   const [modelFilter, setModelFilter] = useState('all');
@@ -86,7 +86,14 @@ export function HistoryPage() {
           rows={filtered}
           columns={columns}
           searchPlaceholder="Search runs…"
-          onRowClick={setSelected}
+          onRowClick={(run) => {
+            localStorage.setItem('rlp.activeReportRunId', run.id);
+            if (onNavigate) {
+              onNavigate('run');
+            } else {
+              setSelected(run);
+            }
+          }}
           pageSize={8}
           emptyMessage="No evaluation runs match your filters."
           filters={filterNode}

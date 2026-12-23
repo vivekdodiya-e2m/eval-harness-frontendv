@@ -72,6 +72,23 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
 
   useEffect(() => {
     const activeJobId = localStorage.getItem('rlp.activeEvalJobId');
+    if (activeJobId) return;
+    const savedRunId = localStorage.getItem('rlp.activeReportRunId');
+    if (!savedRunId || result?.id === savedRunId) return;
+    let active = true;
+    void api
+      .getRun(savedRunId)
+      .then((run) => {
+        if (active) setResult(run);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const activeJobId = localStorage.getItem('rlp.activeEvalJobId');
     if (!activeJobId || running) return;
     setRunning(true);
     const poller = window.setInterval(() => {
@@ -131,6 +148,7 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
         jobId,
       );
       addRun(run);
+      localStorage.setItem('rlp.activeReportRunId', run.id);
       setResult(run);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Evaluation run failed');

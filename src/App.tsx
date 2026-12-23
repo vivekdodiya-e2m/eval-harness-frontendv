@@ -102,7 +102,7 @@ function App() {
             {page === 'overview' && <OverviewPage onNavigate={setPage} />}
             {page === 'chat' && <ChatPage settings={settings} onSettingsChange={refreshSettings} />}
             {page === 'run' && <RunEvaluationPage onNavigate={setPage} />}
-            {page === 'history' && <HistoryPage />}
+            {page === 'history' && <HistoryPage onNavigate={setPage} />}
             {page === 'compare' && <ComparePage />}
             {page === 'prompts' && <PromptsPage />}
             {page === 'models' && <ModelsPage />}
