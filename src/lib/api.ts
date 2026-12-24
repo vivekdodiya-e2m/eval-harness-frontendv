@@ -89,6 +89,10 @@ export const api = {
       total: number;
       remaining: number;
       status: string;
+      rateLimitWaitSeconds?: number;
+      rateLimitUntil?: number;
+      rateLimitModel?: string;
+      rateLimitMessage?: string;
       cases: Array<{
         testCaseId: string;
         question: string;
@@ -98,6 +102,10 @@ export const api = {
         passed: boolean;
       }>;
     }>(`/api/v1/runs/progress/${encodeURIComponent(jobId)}`),
+  getRateLimitStatus: () =>
+    request<Record<string, { waitSeconds: number; until: number; message: string }>>(
+      '/api/v1/runs/rate-limit-status',
+    ),
   getApiUsage: () =>
     request<Record<string, { last1m: number; last10m: number; last60m: number }>>(
       '/api/v1/runs/api-usage',

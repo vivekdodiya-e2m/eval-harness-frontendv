@@ -19,6 +19,12 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
   const [loading, setLoading] = useState(false);
   const [loadingStatus, setLoadingStatus] = useState<string | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
+  const [cooldownSec, setCooldownSec] = useState(0);
+  const [rateLimitWait, setRateLimitWait] = useState<{
+    waitSeconds: number;
+    message: string;
+    model?: string;
+  } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -44,6 +50,69 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
   }, []);
 
   useEffect(() => {
+    if (cooldownSec <= 0) return;
+    const t = window.setInterval(() => {
+      setCooldownSec((s) => (s > 1 ? s - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [cooldownSec]);
+
+  useEffect(() => {
+    if (!rateLimitWait || rateLimitWait.waitSeconds <= 0) return;
+    const t = window.setInterval(() => {
+      setRateLimitWait((prev) =>
+        prev && prev.waitSeconds > 1 ? { ...prev, waitSeconds: prev.waitSeconds - 1 } : null,
+      );
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [Boolean(rateLimitWait && rateLimitWait.waitSeconds > 0)]);
+
+  useEffect(() => {
+    if (!loading) {
+      setRateLimitWait(null);
+      return;
+    }
+    let active = true;
+    const poll = () => {
+      void api
+        .getRateLimitStatus()
+        .then((statuses) => {
+          if (!active) return;
+          const entry = statuses[settings.selectedModelId];
+          if (entry && entry.waitSeconds > 0) {
+            setRateLimitWait((prev) => {
+              if (!prev || prev.model !== settings.selectedModelId || Math.abs(prev.waitSeconds - entry.waitSeconds) >= 2) {
+                return {
+                  waitSeconds: entry.waitSeconds,
+                  message: entry.message,
+                  model: settings.selectedModelId,
+                };
+              }
+              return prev;
+            });
+            setLoadingStatus(
+              `Server is busy (rate limit) — waiting ${entry.waitSeconds}s and retrying automatically…`,
+            );
+          } else {
+            setRateLimitWait((prev) => {
+              if (prev) {
+                setLoadingStatus(`Retrying request with ${settings.selectedModelId}…`);
+              }
+              return null;
+            });
+          }
+        })
+        .catch(() => {});
+    };
+    const id = window.setInterval(poll, 1000);
+    poll();
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
+  }, [loading, settings.selectedModelId]);
+
+  useEffect(() => {
     if (settings.autoScrollChat) bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, loading, settings.autoScrollChat]);
 
@@ -66,7 +135,7 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
 
   const send = (text: string) => {
     const q = text.trim();
-    if (!q || loading) return;
+    if (!q || loading || cooldownSec > 0) return;
     let conv = active;
     if (!conv) {
       conv = newConversation(settings);
@@ -127,8 +196,12 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
         setActiveId(updated.id);
         setActiveConversationId(updated.id);
       } catch (err) {
-        setChatError(err instanceof Error ? err.message : 'Failed to get response from AI Bot.');
+        const msg = err instanceof Error ? err.message : 'Failed to get response from AI Bot.';
+        const match = msg.match(/wait\s+(\d+)\s*s/i);
+        if (match) setCooldownSec(Number(match[1]));
+        setChatError(msg);
       } finally {
+        setRateLimitWait(null);
         setLoading(false);
         setLoadingStatus(null);
       }
@@ -305,10 +378,27 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
               {chatError}
             </div>
           )}
+          {rateLimitWait && rateLimitWait.waitSeconds > 0 && (
+            <div className="flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
+              <Spinner className="h-4 w-4 shrink-0 text-amber-600" />
+              <div>
+                <p className="font-semibold">
+                  Server is busy — please wait {rateLimitWait.waitSeconds}s
+                </p>
+                <p className="mt-0.5">
+                  Your message is saved on the backend and will be sent automatically once the timer finishes. No need to resend.
+                </p>
+              </div>
+            </div>
+          )}
           {loading && (
             <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-slate-400">
               <span className="h-2 w-2 animate-pulse rounded-full bg-brand-600" />
-              <span>{loadingStatus || 'Generating response...'}</span>
+              <span>
+                {rateLimitWait && rateLimitWait.waitSeconds > 0
+                  ? `Waiting ${rateLimitWait.waitSeconds}s before retrying automatically…`
+                  : loadingStatus || 'Generating response...'}
+              </span>
             </div>
           )}
           <div ref={bottomRef} />
@@ -322,11 +412,18 @@ export function ChatPage({ settings, onSettingsChange }: { settings: ReturnType<
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about services, plans, pricing, support…"
-              className="flex-1 rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder-slate-500"
+              disabled={loading || cooldownSec > 0}
+              placeholder={
+                loading
+                  ? 'Waiting for response…'
+                  : cooldownSec > 0
+                    ? `Rate limit active — wait ${cooldownSec}s…`
+                    : 'Ask about services, plans, pricing, support…'
+              }
+              className="flex-1 rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder-slate-500"
             />
-            <Button type="submit" disabled={!input.trim() || loading}>
-              <Send size={15} /> Send
+            <Button type="submit" disabled={!input.trim() || loading || cooldownSec > 0}>
+              <Send size={15} /> {cooldownSec > 0 ? `Wait ${cooldownSec}s` : 'Send'}
             </Button>
           </form>
         </div>

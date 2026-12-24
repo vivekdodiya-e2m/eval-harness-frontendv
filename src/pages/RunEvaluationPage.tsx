@@ -42,6 +42,11 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
   });
   const [error, setError] = useState<string | null>(null);
   const [cooldownSec, setCooldownSec] = useState(0);
+  const [rateLimitWait, setRateLimitWait] = useState<{
+    waitSeconds: number;
+    message: string;
+    model?: string;
+  } | null>(null);
   const [apiUsage, setApiUsage] = useState<Record<string, { last1m: number; last10m: number; last60m: number }>>({});
   const [result, setResult] = useState<EvaluationRun | null>(null);
 
@@ -52,6 +57,16 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
     }, 1000);
     return () => window.clearInterval(t);
   }, [cooldownSec]);
+
+  useEffect(() => {
+    if (!rateLimitWait || rateLimitWait.waitSeconds <= 0) return;
+    const t = window.setInterval(() => {
+      setRateLimitWait((prev) =>
+        prev && prev.waitSeconds > 1 ? { ...prev, waitSeconds: prev.waitSeconds - 1 } : null,
+      );
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [Boolean(rateLimitWait && rateLimitWait.waitSeconds > 0)]);
 
   useEffect(() => {
     let active = true;
@@ -112,7 +127,25 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
               cases: p.cases ?? [],
             });
           }
-          if (p.status === 'completed') {
+          if (p.status === 'waiting_rate_limit' && (p.rateLimitWaitSeconds ?? 0) > 0) {
+            const secs = p.rateLimitWaitSeconds ?? 0;
+            setRateLimitWait((prev) => {
+              if (!prev || prev.model !== p.rateLimitModel || Math.abs(prev.waitSeconds - secs) >= 2) {
+                return {
+                  waitSeconds: secs,
+                  message:
+                    p.rateLimitMessage ??
+                    `Server is busy (rate limit reached). Waiting ${secs}s before retrying automatically.`,
+                  model: p.rateLimitModel,
+                };
+              }
+              return prev;
+            });
+          } else if (p.status === 'running') {
+            setRateLimitWait(null);
+          }
+          if (p.status === 'completed' || p.status === 'failed') {
+            setRateLimitWait(null);
             localStorage.removeItem('rlp.activeEvalJobId');
             window.clearInterval(poller);
             setRunning(false);
@@ -129,6 +162,7 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
     setRunning(true);
     setProgressInfo({ completed: 0, total: caseCount, remaining: caseCount, cases: [] });
     setError(null);
+    setRateLimitWait(null);
     setResult(null);
 
     const poller = window.setInterval(() => {
@@ -142,6 +176,23 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
               remaining: p.remaining,
               cases: p.cases ?? [],
             });
+          }
+          if (p.status === 'waiting_rate_limit' && (p.rateLimitWaitSeconds ?? 0) > 0) {
+            const secs = p.rateLimitWaitSeconds ?? 0;
+            setRateLimitWait((prev) => {
+              if (!prev || prev.model !== p.rateLimitModel || Math.abs(prev.waitSeconds - secs) >= 2) {
+                return {
+                  waitSeconds: secs,
+                  message:
+                    p.rateLimitMessage ??
+                    `Server is busy (rate limit reached). Waiting ${secs}s before retrying automatically.`,
+                  model: p.rateLimitModel,
+                };
+              }
+              return prev;
+            });
+          } else if (p.status === 'running') {
+            setRateLimitWait(null);
           }
         })
         .catch(() => {});
@@ -165,6 +216,7 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
       if (match) setCooldownSec(Number(match[1]));
       setError(msg);
     } finally {
+      setRateLimitWait(null);
       localStorage.removeItem('rlp.activeEvalJobId');
       window.clearInterval(poller);
       setRunning(false);
@@ -203,10 +255,26 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
               options={TEST_SETS.map((s) => ({ value: s.id, label: `${s.name} (${s.testCaseIds === 'all' ? 40 : s.testCaseIds.length})` }))}
             />
             <p className="text-xs text-gray-500 dark:text-slate-400">{caseCount} test cases will run.</p>
-            <Button onClick={start} disabled={running} className="w-full">
+            <Button onClick={start} disabled={running || cooldownSec > 0} className="w-full">
               {running ? <Spinner className="h-4 w-4" /> : <PlayCircle size={16} />}
-              {running ? 'Running evaluation…' : 'Run evaluation'}
+              {rateLimitWait && rateLimitWait.waitSeconds > 0
+                ? `Server busy — retrying in ${rateLimitWait.waitSeconds}s…`
+                : running
+                  ? 'Running evaluation…'
+                  : cooldownSec > 0
+                    ? `Wait ${cooldownSec}s (rate limit)…`
+                    : 'Run evaluation'}
             </Button>
+            {rateLimitWait && rateLimitWait.waitSeconds > 0 && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
+                <p className="font-semibold">
+                  Server is busy — please wait {rateLimitWait.waitSeconds}s
+                </p>
+                <p className="mt-1">
+                  Rate limit reached{rateLimitWait.model ? ` (${rateLimitWait.model})` : ''}. Your request is saved on the backend and will be sent automatically when the timer ends — do not click Run again.
+                </p>
+              </div>
+            )}
             {running && (
               <div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-slate-800">
@@ -277,6 +345,19 @@ export function RunEvaluationPage({ onNavigate }: { onNavigate: (p: any) => void
                 <span>Live execution feed ({progressInfo.completed}/{progressInfo.total || caseCount})</span>
                 <span>{progressInfo.remaining} remaining</span>
               </div>
+              {rateLimitWait && rateLimitWait.waitSeconds > 0 && (
+                <div className="flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
+                  <Spinner className="h-4 w-4 shrink-0 text-amber-600" />
+                  <div>
+                    <p className="font-semibold">
+                      Server is busy — please wait {rateLimitWait.waitSeconds}s
+                    </p>
+                    <p className="mt-0.5">
+                      Your evaluation request is saved in the backend and will automatically retry as soon as the cooldown finishes. You don&apos;t need to resend anything.
+                    </p>
+                  </div>
+                </div>
+              )}
               {progressInfo.cases.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12 text-center">
                   <Spinner className="mb-3 h-7 w-7 text-teal-600" />
